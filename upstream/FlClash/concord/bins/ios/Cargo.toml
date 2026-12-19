@@ -1,0 +1,36 @@
+[package]
+name = "concord-ios"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Concord as an iOS static library with a C ABI for a NetworkExtension packet tunnel"
+repository.workspace = true
+
+[lib]
+name = "concord_ios"
+crate-type = ["staticlib", "rlib"]
+doctest = false
+
+[dependencies]
+concord-common = { workspace = true, features = ["io"] }
+concord-api = { workspace = true }
+concord-controller = { workspace = true }
+concord-engine = { workspace = true }
+concord-ffi = { workspace = true }
+concord-platform = { workspace = true }
+concord-rpc = { workspace = true }
+arc-swap = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true, features = ["full"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true, features = ["release_max_level_debug"] }
+log = { workspace = true, features = ["release_max_level_debug"] }
+tracing-subscriber = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

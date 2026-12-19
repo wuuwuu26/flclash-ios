@@ -1,0 +1,5 @@
+// The Concord core static library (concord/bins/ios) linked into the Runner and the
+// PacketTunnel extension. scripts/build-ios-core.sh copies the built archive here.
+CONCORD_LIB_DIR = $(SRCROOT)/Concord
+OTHER_LDFLAGS = $(inherited) -force_load $(CONCORD_LIB_DIR)/libconcord_ios.a -framework CoreFoundation -framework Security -framework NetworkExtension -framework Network -lc++
+LIBRARY_SEARCH_PATHS = $(inherited) $(CONCORD_LIB_DIR)

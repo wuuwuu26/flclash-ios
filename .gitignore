@@ -1,0 +1,20 @@
+# Build artifacts: toolchains and big generated files are machine-local, not source.
+fl-toolchain/
+*.ipa
+upstream/FlClash/build/
+upstream/FlClash/ios/Concord/
+upstream/FlClash/concord/target/
+upstream/FlClash/.dart_tool/
+upstream/FlClash/ios/Flutter/ephemeral/
+upstream/FlClash/.idea/
+.DS_Store
+
+# Unused upstream platform folders (iOS build only)
+upstream/FlClash/android/
+upstream/FlClash/linux/
+upstream/FlClash/windows/
+upstream/FlClash/macos/
+upstream/FlClash/integration_test/
+upstream/FlClash/site/
+upstream/FlClash/snapshots/
+upstream/FlClash/services/
