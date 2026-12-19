@@ -2,6 +2,8 @@
 
 把 macOS 版 FlClash（Concord 内核 + Flutter UI）移植到 iOS，可在 iPhone 8 及更新机型上使用。
 
+> **署名 / Attribution**：本项目是上游开源项目 [FlClash](https://github.com/concord-net/FlClash)（原作者 chen08209，现由 concord-net 维护）、[Concord](https://github.com/concord-net/concord) 与 [prism_ui](https://github.com/chen08209/prism_ui) 的 iOS 衍生移植版，整体遵循 GPL-3.0。完整的原作者署名、仓库与许可证说明见 **[ATTRIBUTION.md](ATTRIBUTION.md)**。感谢原作者与社区！
+
 本仓库是从上游 `concord-net/FlClash` v0.9.6 的完整源码树构建的 iOS 移植版：
 
 - `upstream/FlClash/` — 上游 Flutter 应用 + Concord 内核 + prism_ui（含 iOS 移植改动）
