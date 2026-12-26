@@ -22,6 +22,13 @@ class AppPath {
   static Future<Directory> Function() supportDirectory =
       getApplicationSupportDirectory;
 
+  /// Points the app's home at [directory] before anything resolves it. The iOS port
+  /// uses this so the app and its PacketTunnel extension share one Core home through
+  /// the App Group container.
+  static void useSupportDirectory(Future<Directory> Function() directory) {
+    supportDirectory = directory;
+  }
+
   @visibleForTesting
   static Future<Directory> Function() temporaryDirectory =
       getTemporaryDirectory;

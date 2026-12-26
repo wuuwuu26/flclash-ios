@@ -16,6 +16,7 @@ import 'bootstrap.dart';
 import 'plugins/app.dart';
 import 'providers/app_data.dart';
 import 'common/common.dart';
+import 'common/ios_home.dart';
 import 'common/preferences_store.dart';
 import 'common/window.dart';
 import 'manager/held_escape_guard.dart';
@@ -26,6 +27,7 @@ void main() {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      await configureIosHome();
       if (Platform.isWindows || Platform.isLinux) {
         SharedPreferencesStorePlatform.instance = AtomicFilePreferencesStore(
           appPath.sharedPreferencesPath,
