@@ -218,6 +218,11 @@ class Service {
           final connected = call.arguments;
           if (connected is bool && connected != _lastTunnelStatus) {
             _lastTunnelStatus = connected;
+            if (connected) {
+              startFramePolling();
+            } else {
+              _stopFramePolling();
+            }
             _dispatch(
               'tunnel status',
               (listener) => listener.onTunnelStatus(connected),
@@ -312,7 +317,7 @@ class Service {
     final started =
         await methodChannel.invokeMethod<bool>('start', revision) ?? false;
     if (started) {
-      _startFramePolling();
+      startFramePolling();
     }
     return started;
   }
@@ -347,6 +352,7 @@ class Service {
     if (!await isTunnelRunning()) {
       return null;
     }
+    startFramePolling();
     try {
       final time = await methodChannel.invokeMethod<int>('getRunTime');
       return (time != null && time > 0) ? time : 0;
@@ -355,7 +361,7 @@ class Service {
     }
   }
 
-  void _startFramePolling() {
+  void startFramePolling() {
     if (_frameTimer != null || !system.isIOS) {
       return;
     }
