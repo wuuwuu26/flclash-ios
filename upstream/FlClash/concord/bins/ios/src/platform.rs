@@ -41,7 +41,7 @@ impl Platform for IosPlatform {
     }
 
     fn system_dns(&self) -> Option<Vec<SocketAddr>> {
-        Some(Vec::new())
+        None
     }
 
     fn fd_pressure(&self) -> bool {

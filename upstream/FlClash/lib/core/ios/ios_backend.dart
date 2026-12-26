@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/api/core_api.dart';
 import 'package:fl_clash/core/api/core_client.dart';
+import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/core/api/frame_channel.dart';
+import 'package:fl_clash/core/api/mapping.dart';
 import 'package:fl_clash/core/api/rpc_core_api.dart';
 import 'package:fl_clash/core/backend.dart';
 import 'package:fl_clash/core/desktop/model.dart';
@@ -37,6 +39,7 @@ class CoreIos extends CoreBackend {
   final StreamController<String> _crashController =
       StreamController<String>.broadcast();
   late final StreamSubscription<ChannelEvent> _sessionEvents;
+  StreamSubscription<List<LogEntry>>? _logFeed;
   bool _connected = false;
   Future<CoreLifecycleResult>? _closeOperation;
   Future<void> _lastOperation = Future<void>.value();
@@ -126,6 +129,18 @@ class CoreIos extends CoreBackend {
       elapsed('frames.connect');
     }
     _connected = true;
+    _logFeed = api.watchLogs().listen(
+      (entries) {
+        if (entries.isEmpty || _isClosed) return;
+        globalState.container
+            .read(logsProvider.notifier)
+            .update((state) => state.appendAll(entries.map(logOf)));
+      },
+      onError: (Object error) => commonPrint.log(
+        'Core log feed error: $error',
+        logLevel: LogLevel.debug,
+      ),
+    );
     final String syncError;
     try {
       try {
@@ -159,6 +174,8 @@ class CoreIos extends CoreBackend {
 
   void _disconnect() {
     _connected = false;
+    unawaited(_logFeed?.cancel());
+    _logFeed = null;
     _service.frames.disconnect();
   }
 
