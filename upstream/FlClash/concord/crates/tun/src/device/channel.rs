@@ -24,8 +24,11 @@ pub struct PacketChannel {
     outbound: Mutex<VecDeque<Vec<u8>>>,
     closed: AtomicBool,
     driver: Mutex<Option<Waker>>,
-    wake_tx: Mutex<Option<UnixDatagram>>,
-    wake_fd: Mutex<Option<RawFd>>,
+    /// Wakes the stack's driver when the host pushes a packet or closes the channel.
+    stack_wake: Mutex<Option<UnixDatagram>>,
+    /// Wakes the host when the stack queues a packet for it.
+    host_wake: Mutex<Option<UnixDatagram>>,
+    host_wake_fd: Mutex<Option<RawFd>>,
     dropped: AtomicU64,
 }
 
@@ -36,26 +39,27 @@ impl PacketChannel {
             outbound: Mutex::new(VecDeque::new()),
             closed: AtomicBool::new(false),
             driver: Mutex::new(None),
-            wake_tx: Mutex::new(None),
-            wake_fd: Mutex::new(None),
+            stack_wake: Mutex::new(None),
+            host_wake: Mutex::new(None),
+            host_wake_fd: Mutex::new(None),
             dropped: AtomicU64::new(0),
         }
     }
 
-    /// Installs the wake socketpair's write end the stack's readiness writes to.
-    pub(crate) fn set_wake_tx(&self, tx: UnixDatagram) {
-        *self.wake_tx.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
+    /// Installs the write end of the socketpair that wakes the stack.
+    pub(crate) fn set_stack_wake(&self, tx: UnixDatagram) {
+        *self.stack_wake.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
     }
 
-    /// Remembers the read end's descriptor for the host to poll. The descriptor stays open
-    /// for the life of the channel, owned by the stack's readiness registration.
-    pub(crate) fn set_wake_fd(&self, fd: RawFd) {
-        *self.wake_fd.lock().unwrap_or_else(|e| e.into_inner()) = Some(fd);
+    /// Installs the write end of the socketpair the host polls, and its read end's descriptor.
+    pub(crate) fn set_host_wake(&self, tx: UnixDatagram, fd: RawFd) {
+        *self.host_wake.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
+        *self.host_wake_fd.lock().unwrap_or_else(|e| e.into_inner()) = Some(fd);
     }
 
     /// The descriptor the host polls for packets the stack wrote, or -1.
     pub fn wake_fd(&self) -> RawFd {
-        self.wake_fd
+        self.host_wake_fd
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .unwrap_or(-1)
@@ -94,6 +98,10 @@ impl PacketChannel {
             self.dropped.fetch_add(1, Ordering::Relaxed);
         }
         queue.push_back(packet.to_vec());
+        drop(queue);
+        if let Some(tx) = self.host_wake.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            let _ = tx.send(&[1u8]);
+        }
     }
 
     fn has_inbound(&self) -> bool {
@@ -105,7 +113,7 @@ impl PacketChannel {
     }
 
     fn wake(&self) {
-        if let Some(tx) = self.wake_tx.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        if let Some(tx) = self.stack_wake.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             let _ = tx.send(&[1u8]);
         }
         if let Some(waker) = self.driver.lock().unwrap_or_else(|e| e.into_inner()).take() {
@@ -130,24 +138,30 @@ impl Default for PacketChannel {
     }
 }
 
-/// The stack's readiness view of a channel: the wake socketpair registered with the tokio
-/// reactor that runs the stack's driver. Pushing a packet writes one datagram to it, which
-/// wakes the driver's `poll_io`; the driver then reads the channel itself.
-pub(crate) struct ChannelRegistration;
+/// The two wake socketpairs a channel uses: one wakes the stack's driver when the host
+/// pushes a packet, the other wakes the host when the stack queues one. Each direction has
+/// its own pair, so a datagram written for one reader is never consumed by the other.
+pub(crate) struct ChannelRegistration {
+    /// Held so the host's read end stays open for the life of the channel.
+    _host_rx: UnixDatagram,
+}
 
 impl ChannelRegistration {
-    /// Creates the wake socketpair and registers its read end with `ready`.
+    /// Creates the wake socketpairs: the stack's read end is registered with `ready`, and
+    /// the host's read end stays alive here for the life of the channel.
     pub(crate) fn register(
         ready: &Arc<SocketReady>,
-    ) -> io::Result<(Self, UnixDatagram, RawFd)> {
-        let (rx, tx) = UnixDatagram::pair()?;
-        rx.set_nonblocking(true)?;
-        tx.set_nonblocking(true)?;
-        let fd = std::os::fd::AsRawFd::as_raw_fd(&rx);
-        ready.set_channel_wake(Arc::new(rx))?;
-        Ok((Self, tx, fd))
+    ) -> io::Result<(Self, UnixDatagram, UnixDatagram, RawFd)> {
+        let (stack_rx, stack_tx) = UnixDatagram::pair()?;
+        stack_rx.set_nonblocking(true)?;
+        stack_tx.set_nonblocking(true)?;
+        ready.set_channel_wake(Arc::new(stack_rx))?;
+        let (host_rx, host_tx) = UnixDatagram::pair()?;
+        host_rx.set_nonblocking(true)?;
+        host_tx.set_nonblocking(true)?;
+        let fd = std::os::fd::AsRawFd::as_raw_fd(&host_rx);
+        Ok((Self { _host_rx: host_rx }, stack_tx, host_tx, fd))
     }
-
 }
 
 pub(crate) fn poll_recv(

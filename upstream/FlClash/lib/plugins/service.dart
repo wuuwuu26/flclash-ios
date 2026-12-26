@@ -342,6 +342,19 @@ class Service {
     }
   }
 
+  /// The millisecond time the tunnel connected, or null when it is not running.
+  Future<int?> tunnelStartedAt() async {
+    if (!await isTunnelRunning()) {
+      return null;
+    }
+    try {
+      final time = await methodChannel.invokeMethod<int>('getRunTime');
+      return (time != null && time > 0) ? time : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   void _startFramePolling() {
     if (_frameTimer != null || !system.isIOS) {
       return;
@@ -363,8 +376,10 @@ class Service {
       return 0;
     }
     try {
-      final frames = await methodChannel.invokeMethod<
-        List<Object?>?>('drainFrames', {'after': _lastFrameSeq});
+      final frames = await methodChannel.invokeMethod<List<Object?>?>(
+        'drainFrames',
+        {'after': _lastFrameSeq},
+      );
       if (frames == null || frames.isEmpty) {
         return 0;
       }
@@ -437,14 +452,14 @@ class Service {
 
   /// Tells the platform which session the engine owns, so that it ends with the engine.
   void _attachSession(int session) {
-    _coreChannel
-        ?.invokeMethod<void>('session', session)
-        .catchError((Object error) {
-          commonPrint.log(
-            'Unable to report the Core session: $error',
-            logLevel: LogLevel.debug,
-          );
-        });
+    _coreChannel?.invokeMethod<void>('session', session).catchError((
+      Object error,
+    ) {
+      commonPrint.log(
+        'Unable to report the Core session: $error',
+        logLevel: LogLevel.debug,
+      );
+    });
   }
 }
 

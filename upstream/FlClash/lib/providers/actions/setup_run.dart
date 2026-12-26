@@ -107,7 +107,8 @@ final class _IosRun extends _RunDispatch {
   bool get endsWithCore => false;
 
   @override
-  (int?, Future<int?>) restore(bool autoRun) => (null, Future.value(null));
+  (int?, Future<int?>) restore(bool autoRun) =>
+      (null, _service.tunnelStartedAt());
 
   @override
   void claim(_RunRequest run) {}

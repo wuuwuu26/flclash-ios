@@ -408,9 +408,10 @@ impl TunDevice {
     #[cfg(target_os = "ios")]
     pub(crate) fn wrap_channel(channel: std::sync::Arc<channel::PacketChannel>) -> io::Result<Self> {
         let ready = std::sync::Arc::new(concord_netstack::SocketReady::default());
-        let (registration, wake_tx, wake_fd) = channel::ChannelRegistration::register(&ready)?;
-        channel.set_wake_tx(wake_tx);
-        channel.set_wake_fd(wake_fd);
+        let (registration, stack_tx, host_tx, host_fd) =
+            channel::ChannelRegistration::register(&ready)?;
+        channel.set_stack_wake(stack_tx);
+        channel.set_host_wake(host_tx, host_fd);
         Ok(TunDevice {
             inner: DeviceIo::Channel {
                 channel,

@@ -162,7 +162,7 @@ class SetupAction extends _$SetupAction
       }
       _beginRun(original);
       final task = _prepare(original);
-      if (time > 0 && _dispatch.endsWithCore) {
+      if (time > 0 && (_dispatch.endsWithCore || _dispatch is _IosRun)) {
         _confirmedStart = DateTime.fromMillisecondsSinceEpoch(time);
         _showConfirmed();
       }

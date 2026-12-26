@@ -64,6 +64,27 @@ public final class ConcordTunnelPlugin: NSObject, FlutterPlugin, CLLocationManag
     registrar.addMethodCallDelegate(instance, channel: core)
     registrar.addMethodCallDelegate(instance, channel: app)
     registrar.addMethodCallDelegate(instance, channel: wifi)
+    instance.loadExistingManager()
+  }
+
+  /// Attaches to the tunnel the system already runs, so a launch with the VPN up routes RPC
+  /// to the extension and reports it running instead of treating the tunnel as stopped.
+  private func loadExistingManager() {
+    NETunnelProviderManager.loadAllFromPreferences { managers, _ in
+      guard let existing = managers?.first(where: { manager in
+        (manager.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == Self.providerBundleID
+      }) else { return }
+      DispatchQueue.main.async {
+        if self.manager == nil {
+          self.manager = existing
+          self.observeStatus(of: existing)
+          if existing.connection.status == .connected {
+            self.connectedAt = Date()
+            self.serviceChannel.invokeMethod("status", arguments: true)
+          }
+        }
+      }
+    }
   }
 
   deinit {
@@ -281,12 +302,24 @@ public final class ConcordTunnelPlugin: NSObject, FlutterPlugin, CLLocationManag
   }
 
   private func handleStop(result: @escaping FlutterResult) {
-    guard let manager else {
+    if let manager {
+      manager.connection.stopVPNTunnel()
       result(true)
       return
     }
-    manager.connection.stopVPNTunnel()
-    result(true)
+    NETunnelProviderManager.loadAllFromPreferences { managers, _ in
+      let existing = managers?.first(where: { manager in
+        (manager.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == Self.providerBundleID
+      })
+      DispatchQueue.main.async {
+        if let existing {
+          self.manager = existing
+          self.connectedAt = nil
+        }
+        existing?.connection.stopVPNTunnel()
+        result(true)
+      }
+    }
   }
 
   private func withManager(_ completion: @escaping (Result<NETunnelProviderManager, Error>) -> Void) {
